@@ -122,7 +122,7 @@ function pd(px,py,ax,ay,bx,by){var dx=bx-ax,dy=by-ay,t=((px-ax)*dx+(py-ay)*dy)/(
 function cross(a,b){function o(p,q,r,s,t,u){return (q-s)*(t-p)-(r-p)*(u-q)}
   return o(a.x1,a.y1,a.x2,a.y2,b.x1,b.y1)*o(a.x1,a.y1,a.x2,a.y2,b.x2,b.y2)<0&&o(b.x1,b.y1,b.x2,b.y2,a.x1,a.y1)*o(b.x1,b.y1,b.x2,b.y2,a.x2,a.y2)<0}
 function sd(a,b){if(cross(a,b))return 0;return Math.min(pd(a.x1,a.y1,b.x1,b.y1,b.x2,b.y2),pd(a.x2,a.y2,b.x1,b.y1,b.x2,b.y2),pd(b.x1,b.y1,a.x1,a.y1,a.x2,a.y2),pd(b.x2,b.y2,a.x1,a.y1,a.x2,a.y2))}
-function covered(s){return sticks.some(function(o){return o.z>s.z&&sd(s,o)<W})}
+function covered(s){return sticks.some(function(o){return o.z>s.z&&sd(s,o)<W*.75})}
 function draw(){
   ctx.clearRect(0,0,S,S);ctx.save();
   if(shake>0)ctx.translate(Math.sin(shake*2)*shake*.6,0);
@@ -182,7 +182,9 @@ function take(s){
 function pos(e){var r=cv.getBoundingClientRect();return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}}
 cv.addEventListener('pointerdown',function(e){
   if(over||drag||paused)return;var p=pos(e),hit=null;
-  sticks.forEach(function(s){if(pd(p.x,p.y,s.x1,s.y1,s.x2,s.y2)<W*1.3&&(!hit||s.z>hit.z))hit=s});
+  function far(s){return pd(p.x,p.y,s.x1,s.y1,s.x2,s.y2)}
+  var free=sticks.filter(function(s){return far(s)<W*2&&!s.lock&&!covered(s)}).sort(function(a,b){return far(a)-far(b)});
+  if(free.length)hit=free[0];else sticks.forEach(function(s){if(far(s)<W*1.3&&(!hit||s.z>hit.z))hit=s});
   if(!hit)return;
   if(M=='challenge')moves--;
   if(hit.lock){say('Locked. Pick the white key stick first.');if(M=='challenge'&&moves<=0)lose('Out of moves');return}
@@ -196,13 +198,13 @@ cv.addEventListener('pointermove',function(e){
 function moveDrag(){
   var s=drag.s,o=drag.o,dx=drag.dx,dy=drag.dy;
   s.x1=o[0]+dx;s.y1=o[1]+dy;s.x2=o[2]+dx;s.y2=o[3]+dy;
-  if(sticks.some(function(q){return q!==s&&q.z>s.z&&drag.near.indexOf(q)<0&&sd(s,q)<W*.5})){drag=null;strike('Bumped another stick. Turn lost.');return}
-  if(drag.mode=='drag'&&Math.hypot(dx,dy)>.05){drag=null;take(s);return}
+  if(Math.hypot(dx,dy)<.05&&sticks.some(function(q){return q!==s&&q.z>s.z&&drag.near.indexOf(q)<0&&sd(s,q)<W*.25})){drag=null;strike('Bumped another stick. Turn lost.');return}
+  if(drag.mode=='drag'&&Math.hypot(dx,dy)>.11){drag=null;take(s);return}
   if(drag.tilt&&Math.hypot(dx,dy)>.25){drag=null;take(s)}
 }
 function up(){
   if(!drag)return;var s=drag.s,d=Math.hypot(drag.dx,drag.dy),m=drag.mode;drag=null;
-  if(m=='tap'||(m=='swipe'&&d>.08)||(m=='drag'&&d>.04))take(s);
+  if(m=='tap'||(m=='swipe'&&d>.08)||(m=='drag'&&d>.1))take(s);
   else{if(M=='challenge')moves++;say(m=='swipe'?'Swipe across the stick to pick it up.':m=='tilt'?'Keep holding and tilt your device.':'Drag the stick clear of the pile.')}
 }
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',function(){drag=null});
